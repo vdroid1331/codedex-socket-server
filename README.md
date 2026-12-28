@@ -1,8 +1,9 @@
 # CodeDex socket service
 
-Pushes live progress and verdicts to the browser over Socket.io. [codedex-infra](https://github.com/vdroid1331/codedex-infra) explains how to run it with the other services.
+Pushes live progress, verdicts and the results of runs to the browser over Socket.io. [codedex-infra](https://github.com/vdroid1331/codedex-infra) explains how to run it with the other services.
 
 - Progress comes from the evaluator, over the Redis pub/sub channel `submission:progress`.
+- Results of runs come from the evaluator too, over `run:result`.
 - Verdicts come from the submission service, through `POST /sendPayload`, which needs the internal key.
 
 The event names and message formats are in [codedex-shared](https://github.com/vdroid1331/codedex-shared).

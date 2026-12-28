@@ -1,6 +1,6 @@
 const { createServer } = require("http");
 
-const { PROGRESS_CHANNEL, progressMessageSchema, sendPayloadSchema, SOCKET_EVENTS } = require("codedex-shared/contracts");
+const { PROGRESS_CHANNEL, progressMessageSchema, RUN_RESULT_CHANNEL, runMessageSchema, sendPayloadSchema, SOCKET_EVENTS } = require("codedex-shared/contracts");
 const { createLogger, errorHandler, healthHandler, parseBody, requestLogger, requireInternalKey } = require("codedex-shared/server");
 const express = require("express");
 const Redis = require("ioredis");
@@ -60,13 +60,18 @@ io.on("connection", (socket) => {
     });
 });
 
-redisSubscriber.subscribe(PROGRESS_CHANNEL).catch(error => logger.error({ err: error }, "could not subscribe to progress"));
+redisSubscriber.subscribe(PROGRESS_CHANNEL, RUN_RESULT_CHANNEL).catch(error => logger.error({ err: error }, "could not subscribe to the evaluator"));
 redisSubscriber.on('message', async (channel, message) => {
     try {
+        if(channel === RUN_RESULT_CHANNEL) {
+            const { userId, result } = runMessageSchema.parse(JSON.parse(message));
+            await emitToUser(userId, SOCKET_EVENTS.runResult, result);
+            return;
+        }
         const { userId, ...progress } = progressMessageSchema.parse(JSON.parse(message));
         await emitToUser(userId, SOCKET_EVENTS.progress, progress);
     } catch(error) {
-        logger.error({ err: error }, "could not forward progress");
+        logger.error({ err: error }, "could not forward a message");
     }
 });
 
