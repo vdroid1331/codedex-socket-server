@@ -1,27 +1,27 @@
-const express = require("express");
 const { createServer } = require("http");
+
+const { PROGRESS_CHANNEL, progressMessageSchema, sendPayloadSchema, SOCKET_EVENTS } = require("codedex-shared/contracts");
+const { createLogger, errorHandler, healthHandler, parseBody, requestLogger, requireInternalKey } = require("codedex-shared/server");
+const express = require("express");
+const Redis = require("ioredis");
 const { Server } = require("socket.io");
-const Redis = require('ioredis');
-require('dotenv').config();
 
-const PORT = process.env.PORT || 3003;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
-const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY;
-const redisConfig = {
-    host: process.env.REDIS_HOST || '127.0.0.1',
-    port: process.env.REDIS_PORT || 6379
-};
+const { CLIENT_ORIGIN, INTERNAL_API_KEY, PORT, REDIS_HOST, REDIS_PORT } = require("./config");
 
-// The evaluator publishes live progress here
-const PROGRESS_CHANNEL = 'submission:progress';
+const logger = createLogger("socket");
+const redisConfig = { host: REDIS_HOST, port: REDIS_PORT };
 
 const app = express();
+app.use(requestLogger(logger));
 app.use(express.json());
 const httpServer = createServer(app);
 
 const redisCache = new Redis(redisConfig);
 // A connection that has subscribed can't run other commands, so it needs its own
 const redisSubscriber = new Redis(redisConfig);
+for(const redis of [redisCache, redisSubscriber]) {
+    redis.on("error", error => logger.error({ err: error }, "redis"));
+}
 
 const io = new Server(httpServer, { 
     cors: {
@@ -44,7 +44,7 @@ async function emitToUser(userId, event, payload) {
 
 io.on("connection", (socket) => {
     // TODO: take the user from a verified token once there is a login (phase 2)
-    socket.on("setUserId", async (userId, done) => {
+    socket.on(SOCKET_EVENTS.setUserId, async (userId, done) => {
         if(typeof userId !== 'string' || !userId) return;
         socket.data.userId = userId;
         await redisCache.set(socketKey(userId), socket.id);
@@ -60,35 +60,28 @@ io.on("connection", (socket) => {
     });
 });
 
-redisSubscriber.subscribe(PROGRESS_CHANNEL).catch(error => console.log("Could not subscribe to progress", error));
+redisSubscriber.subscribe(PROGRESS_CHANNEL).catch(error => logger.error({ err: error }, "could not subscribe to progress"));
 redisSubscriber.on('message', async (channel, message) => {
     try {
-        const { userId, ...progress } = JSON.parse(message);
-        await emitToUser(userId, 'submissionProgress', progress);
+        const { userId, ...progress } = progressMessageSchema.parse(JSON.parse(message));
+        await emitToUser(userId, SOCKET_EVENTS.progress, progress);
     } catch(error) {
-        console.log("Could not forward progress", error);
+        logger.error({ err: error }, "could not forward progress");
     }
 });
 
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/health', healthHandler({ redis: () => redisCache.ping() }));
 
-app.post('/sendPayload', async (req, res) => {
-    // Without this check, anyone could send a user a fake verdict
-    if(!INTERNAL_API_KEY || req.get('x-internal-key') !== INTERNAL_API_KEY) {
-        return res.status(401).send("Unauthorized");
-    }
+// Without the key, anyone could send a user a fake verdict
+app.post('/sendPayload', requireInternalKey(INTERNAL_API_KEY), async (req, res) => {
+    const { userId, payload } = parseBody(sendPayloadSchema, req.body);
 
-    const { userId, payload } = req.body || {};
-    if(!userId || !payload) {
-        return res.status(400).send("Invalid request");
-    }
-
-    if(await emitToUser(userId, 'submissionPayloadResponse', payload)) {
+    if(await emitToUser(userId, SOCKET_EVENTS.result, payload)) {
         return res.send("Payload sent successfully");
     }
     return res.status(404).send("User not connected");
 });
 
-httpServer.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
-});
+app.use(errorHandler(logger));
+
+httpServer.listen(PORT, () => logger.info(`Listening on port ${PORT}`));

@@ -1,0 +1,12 @@
+const dotenv = require('dotenv');
+const { envTypes, loadEnv } = require('codedex-shared/server');
+
+dotenv.config({ quiet: true });
+
+module.exports = loadEnv({
+    PORT: envTypes.port(3003),
+    CLIENT_ORIGIN: envTypes.url().default('http://localhost:5173'),
+    REDIS_HOST: envTypes.text().default('127.0.0.1'),
+    REDIS_PORT: envTypes.port(6379),
+    INTERNAL_API_KEY: envTypes.internalKey()
+});
