@@ -5,14 +5,15 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test \"src/**/*.test.js\""
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "codedex-shared": "https://github.com/vdroid1331/codedex-shared/releases/download/v1.1.0/codedex-shared-1.1.0.tgz",
+    "codedex-shared": "https://github.com/vdroid1331/codedex-shared/releases/download/v1.2.0/codedex-shared-1.2.0.tgz",
     "dotenv": "^18.0.10",
     "express": "^5.1.0",
     "ioredis": "^5.8.2",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
-    "globals": "^15.15.0"
+    "globals": "^15.15.0",
+    "socket.io-client": "^4.8.4"
   }
 }
