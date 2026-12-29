@@ -1,9 +1,10 @@
 # CodeDex socket service
 
-Pushes live progress, verdicts and the results of runs to the browser over Socket.io. [codedex-infra](https://github.com/vdroid1331/codedex-infra) explains how to run it with the other services.
+Pushes live progress, verdicts, the results of runs and notifications to the browser over Socket.io. [codedex-infra](https://github.com/vdroid1331/codedex-infra) explains how to run it with the other services.
 
 - Progress comes from the evaluator, over the Redis pub/sub channel `submission:progress`.
 - Results of runs come from the evaluator too, over `run:result`.
+- Notifications come from the auth service, over `notification:new`.
 - Verdicts come from the submission service, through `POST /sendPayload`, which needs a service token.
 
 A browser sends its access token when it connects, and gets what belongs to that user, in every open tab. When the token runs out, the connection is closed and the browser opens a new one with a new token.
