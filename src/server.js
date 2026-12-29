@@ -8,6 +8,8 @@ const express = require("express");
 const Redis = require("ioredis");
 
 const { AUTH_SERVICE_URL, CLIENT_ORIGIN, INTERNAL_API_KEY, PORT, REDIS_HOST, REDIS_PORT } = require("./config");
+const addPairing = require("./pairing");
+const PairRooms = require("./pairRooms");
 const createRealtime = require("./realtime");
 
 const logger = createLogger("socket");
@@ -26,7 +28,8 @@ for(const redis of [redisCache, redisSubscriber]) {
 }
 
 const authenticate = createAuthenticator({ keys: `${AUTH_SERVICE_URL}/.well-known/jwks.json`, redis: redisCache });
-const { emitToUser } = createRealtime(httpServer, { authenticate, origin: CLIENT_ORIGIN });
+const { io, emitToUser } = createRealtime(httpServer, { authenticate, origin: CLIENT_ORIGIN });
+addPairing(io, { rooms: new PairRooms({ redis: redisCache }), logger });
 
 redisSubscriber.subscribe(PROGRESS_CHANNEL, RUN_RESULT_CHANNEL, NOTIFICATION_CHANNEL).catch(error => logger.error({ err: error }, "could not subscribe"));
 redisSubscriber.on('message', async (channel, message) => {
