@@ -1,7 +1,7 @@
 const { createServer } = require("http");
 
 const {
-    NOTIFICATION_CHANNEL, notificationMessageSchema, PROGRESS_CHANNEL, progressMessageSchema, RUN_RESULT_CHANNEL, runMessageSchema, sendPayloadSchema, SOCKET_EVENTS
+    AI_RESULT_CHANNEL, aiMessageSchema, NOTIFICATION_CHANNEL, notificationMessageSchema, PROGRESS_CHANNEL, progressMessageSchema, RUN_RESULT_CHANNEL, runMessageSchema, sendPayloadSchema, SOCKET_EVENTS
 } = require("codedex-shared/contracts");
 const { createAuthenticator, createLogger, errorHandler, healthHandler, parseBody, requestLogger, requireServiceToken } = require("codedex-shared/server");
 const express = require("express");
@@ -31,7 +31,7 @@ const authenticate = createAuthenticator({ keys: `${AUTH_SERVICE_URL}/.well-know
 const { io, emitToUser } = createRealtime(httpServer, { authenticate, origin: CLIENT_ORIGIN });
 addPairing(io, { rooms: new PairRooms({ redis: redisCache }), logger });
 
-redisSubscriber.subscribe(PROGRESS_CHANNEL, RUN_RESULT_CHANNEL, NOTIFICATION_CHANNEL).catch(error => logger.error({ err: error }, "could not subscribe"));
+redisSubscriber.subscribe(PROGRESS_CHANNEL, RUN_RESULT_CHANNEL, NOTIFICATION_CHANNEL, AI_RESULT_CHANNEL).catch(error => logger.error({ err: error }, "could not subscribe"));
 redisSubscriber.on('message', async (channel, message) => {
     try {
         if(channel === RUN_RESULT_CHANNEL) {
@@ -42,6 +42,11 @@ redisSubscriber.on('message', async (channel, message) => {
         if(channel === NOTIFICATION_CHANNEL) {
             const { userId, notification } = notificationMessageSchema.parse(JSON.parse(message));
             emitToUser(userId, SOCKET_EVENTS.notification, notification);
+            return;
+        }
+        if(channel === AI_RESULT_CHANNEL) {
+            const { userId, feedback } = aiMessageSchema.parse(JSON.parse(message));
+            emitToUser(userId, SOCKET_EVENTS.aiResult, feedback);
             return;
         }
         const { userId, ...progress } = progressMessageSchema.parse(JSON.parse(message));
