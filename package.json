@@ -13,7 +13,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "codedex-shared": "https://github.com/vdroid1331/codedex-shared/releases/download/v1.27.0/codedex-shared-1.27.0.tgz",
+    "codedex-shared": "https://github.com/vdroid1331/codedex-shared/releases/download/v1.28.0/codedex-shared-1.28.0.tgz",
     "dotenv": "^18.0.10",
     "express": "^5.1.0",
     "ioredis": "^5.8.2",
